@@ -1,12 +1,13 @@
+// ============================================================================
+// ÉTAPE 1 : Imports, comptage des interventions et parsing des semaines
+// ============================================================================
+
 const fs = require('fs');
 const path = require('path');
 const vega = require('vega');
 const vegaLite = require('vega-lite');
 
-/**
- Compte les interventions distinctes dans une grille de 48 créneaux x 7 jours.
- Deux cases consécutives identiques dans une même colonne comptent pour 1 seule intervention.
- */
+// Compte les interventions distinctes (les créneaux consécutifs identiques comptent pour 1)
 function compterInterventionsGrille(grille) {
   let nb = 0;
 
@@ -24,9 +25,7 @@ function compterInterventionsGrille(grille) {
   return nb;
 }
 
-/**
- * Convertit "2026-S20" en objet comparable { annee: 2026, numSemaine: 20, code: 202620 }
- */
+// Convertit "AAAA-Snn" (ex: "2026-S20") en valeurs numériques comparables
 function parseSemaineStr(semaineStr) {
   const match = /^(\d{4})-S(\d{1,2})$/i.exec(semaineStr);
   if (!match) {
@@ -43,13 +42,13 @@ module.exports = {
 };
 
 
+// ============================================================================
+// ÉTAPE 2 : Filtrage (personne ou association) et agrégation par semaine
+// ============================================================================
 
-/**
- * Sélectionne les plannings concernés et calcule le total d'interventions par semaine.
- */
 function calculerStatsHebdo(plannings, { type, nom, from, to }) {
   if (type && !nom) {
-    throw new Error('L’option --nom est obligatoire lorsque --type est fourni !!!');
+    throw new Error('L’option --nom est obligatoire lorsque --type est fourni.');
   }
 
   let planningsFiltres = plannings;
@@ -74,7 +73,7 @@ function calculerStatsHebdo(plannings, { type, nom, from, to }) {
       planningsFiltres = planningsDuType.filter((p) => p.titulaire === correspondances[0]);
     }
   } else {
-    // Toute l'association : on prend un seul côté (Dom en priorité) pour ne pas doubler les comptes
+    // On filtre sur un seul côté (Dom en priorité) pour éviter de compter 2 fois les interventions
     const aDesDom = plannings.some((p) => p.type === 'Dom');
     planningsFiltres = plannings.filter((p) => p.type === (aDesDom ? 'Dom' : 'Int'));
   }
@@ -110,11 +109,10 @@ function calculerStatsHebdo(plannings, { type, nom, from, to }) {
   return donnees;
 }
 
+// ============================================================================
+// ÉTAPE 3 : Affichage console et génération du graphique Vega-Lite
+// ============================================================================
 
-
-/**
- * Affiche le tableau en console et génère le fichier graphique Vega-Lite (svg, png ou json).
- */
 async function genererGraphiqueEF6(plannings, options) {
   const { type, nom, format = 'svg', out } = options;
 
@@ -125,7 +123,6 @@ async function genererGraphiqueEF6(plannings, options) {
 
   const donneesGraphique = calculerStatsHebdo(plannings, options);
 
-  // Affichage du tableau en console (exigé par EF6)
   console.log("\n=== Nombre d'interventions par semaine ===");
   console.table(donneesGraphique);
 
