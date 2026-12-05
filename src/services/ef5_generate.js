@@ -39,3 +39,59 @@ module.exports = {
   analyserCase,
   formaterContenuPla
 };
+
+// ============================================================================
+// ÉTAPE 2 : Inversion des grilles Dom/Int et vérification des conflits horaires
+// ============================================================================
+
+function inverserPlannings(planningsSource) {
+  const resultatParTitulaire = {};
+
+  for (const planning of planningsSource) {
+    const annee = planning.annee || 2026;
+    const debut = planning.semaineDebut;
+    const fin = planning.semaineFin || debut;
+
+    for (let s = debut; s <= fin; s++) {
+      for (let jour = 0; jour < 7; jour++) {
+        for (let creneau = 0; creneau < 48; creneau++) {
+          const contenu = planning.grille[creneau][jour];
+          if (contenu === 'vide') continue;
+
+          // Le nom entre parenthèses devient le nouveau titulaire du planning généré
+          const { avant, dedans } = analyserCase(contenu);
+          const nouveauTitulaire = dedans;
+          const nouvelleInfo = avant;
+          const nouvelleCase = `${planning.titulaire}(${planning.info})`;
+
+          if (!resultatParTitulaire[nouveauTitulaire]) {
+            resultatParTitulaire[nouveauTitulaire] = {
+              titulaire: nouveauTitulaire,
+              info: nouvelleInfo,
+              annee,
+              semaines: {}
+            };
+          }
+
+          if (!resultatParTitulaire[nouveauTitulaire].semaines[s]) {
+            resultatParTitulaire[nouveauTitulaire].semaines[s] = creerGrilleVide();
+          }
+
+          const grilleCible = resultatParTitulaire[nouveauTitulaire].semaines[s];
+
+          // Vérifie qu'aucune autre intervention n'occupe déjà ce créneau
+          if (grilleCible[creneau][jour] !== 'vide' && grilleCible[creneau][jour] !== nouvelleCase) {
+            throw new Error(
+              `Conflit d'horaire détecté pour ${nouveauTitulaire} (semaine ${s}, jour ${jour + 1}, créneau ${creneau}) : ` +
+              `"${grilleCible[creneau][jour]}" chevauche "${nouvelleCase}".`
+            );
+          }
+
+          grilleCible[creneau][jour] = nouvelleCase;
+        }
+      }
+    }
+  }
+
+  return resultatParTitulaire;
+}
