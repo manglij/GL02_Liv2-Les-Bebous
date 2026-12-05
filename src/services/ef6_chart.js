@@ -109,3 +109,74 @@ function calculerStatsHebdo(plannings, { type, nom, from, to }) {
 
   return donnees;
 }
+
+
+
+/**
+ * Affiche le tableau en console et génère le fichier graphique Vega-Lite (svg, png ou json).
+ */
+async function genererGraphiqueEF6(plannings, options) {
+  const { type, nom, format = 'svg', out } = options;
+
+  const formatsValides = ['svg', 'png', 'json'];
+  if (!formatsValides.includes(format.toLowerCase())) {
+    throw new Error(`Format "${format}" non pris en charge. Formats acceptés : svg, png, json.`);
+  }
+
+  const donneesGraphique = calculerStatsHebdo(plannings, options);
+
+  // Affichage du tableau en console (exigé par EF6)
+  console.log("\n=== Nombre d'interventions par semaine ===");
+  console.table(donneesGraphique);
+
+  const sujetTitre = type ? `${nom} (${type})` : "Ensemble de l'association Adom";
+  const specVegaLite = {
+    $schema: 'https://vega.github.io/schema/vega-lite/v5.json',
+    title: {
+      text: `Interventions hebdomadaires - ${sujetTitre}`,
+      subtitle: 'Source : Plannings PlanInfo (.pla) - Association Adom'
+    },
+    width: 650,
+    height: 350,
+    data: { values: donneesGraphique },
+    mark: { type: 'bar', color: '#2b5c8f' },
+    encoding: {
+      x: { field: 'semaine', type: 'ordinal', title: 'Semaine', axis: { labelAngle: -45 } },
+      y: { field: 'interventions', type: 'quantitative', title: "Nombre d'interventions" }
+    }
+  };
+
+  try {
+    const dossierParent = path.dirname(out);
+    if (!fs.existsSync(dossierParent)) {
+      fs.mkdirSync(dossierParent, { recursive: true });
+    }
+
+    const fmt = format.toLowerCase();
+    if (fmt === 'json') {
+      fs.writeFileSync(out, JSON.stringify(specVegaLite, null, 2), 'utf-8');
+    } else {
+      const specVega = vegaLite.compile(specVegaLite).spec;
+      const view = new vega.View(vega.parse(specVega), { renderer: 'none' });
+
+      if (fmt === 'svg') {
+        const svg = await view.toSVG();
+        fs.writeFileSync(out, svg, 'utf-8');
+      } else if (fmt === 'png') {
+        const canvas = await view.toCanvas();
+        fs.writeFileSync(out, canvas.toBuffer('image/png'));
+      }
+    }
+
+    console.log(`Graphique généré avec succès : ${out}`);
+  } catch (err) {
+    throw new Error(`Impossible de créer le fichier à la destination indiquée (${out}) : ${err.message}`);
+  }
+}
+
+module.exports = {
+  compterInterventionsGrille,
+  parseSemaineStr,
+  calculerStatsHebdo,
+  genererGraphiqueEF6
+};
