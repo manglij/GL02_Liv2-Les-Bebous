@@ -1,0 +1,19 @@
+{
+  "name": "spec",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "commander": "^15.1.0",
+    "luxon": "^3.7.2",
+    "vega": "^6.4.0",
+    "vega-lite": "^6.5.0"
+  }
+}
