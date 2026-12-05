@@ -36,11 +36,6 @@ function parseSemaineStr(semaineStr) {
   return { annee, numSemaine, code: annee * 100 + numSemaine };
 }
 
-module.exports = {
-  compterInterventionsGrille,
-  parseSemaineStr
-};
-
 
 // ============================================================================
 // ÉTAPE 2 : Filtrage (personne ou association) et agrégation par semaine

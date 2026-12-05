@@ -34,12 +34,6 @@ function formaterContenuPla(titulaire, info, grille) {
   return lignes.join('\n') + '\n';
 }
 
-module.exports = {
-  creerGrilleVide,
-  analyserCase,
-  formaterContenuPla
-};
-
 // ============================================================================
 // ÉTAPE 2 : Inversion des grilles Dom/Int et vérification des conflits horaires
 // ============================================================================
