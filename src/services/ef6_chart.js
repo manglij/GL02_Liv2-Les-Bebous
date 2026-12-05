@@ -41,3 +41,71 @@ module.exports = {
   compterInterventionsGrille,
   parseSemaineStr
 };
+
+
+
+/**
+ * Sélectionne les plannings concernés et calcule le total d'interventions par semaine.
+ */
+function calculerStatsHebdo(plannings, { type, nom, from, to }) {
+  if (type && !nom) {
+    throw new Error('L’option --nom est obligatoire lorsque --type est fourni !!!');
+  }
+
+  let planningsFiltres = plannings;
+
+  if (type) {
+    const typeAttendu = type.toLowerCase() === 'domicile' ? 'Dom' : 'Int';
+    const planningsDuType = plannings.filter((p) => p.type === typeAttendu);
+    const candidats = [...new Set(planningsDuType.map((p) => p.titulaire))];
+    const correspondances = candidats.filter((c) => c.toLowerCase().includes(nom.toLowerCase()));
+
+    if (correspondances.length === 0) {
+      throw new Error(`Personne inconnue : "${nom}". Candidats disponibles : ${candidats.join(', ') || 'aucun'}.`);
+    }
+
+    if (correspondances.length > 1) {
+      const exact = correspondances.find((c) => c.toLowerCase() === nom.toLowerCase());
+      if (!exact) {
+        throw new Error(`Plusieurs personnes correspondent à "${nom}". Candidats : ${correspondances.join(', ')}.`);
+      }
+      planningsFiltres = planningsDuType.filter((p) => p.titulaire === exact);
+    } else {
+      planningsFiltres = planningsDuType.filter((p) => p.titulaire === correspondances[0]);
+    }
+  } else {
+    // Toute l'association : on prend un seul côté (Dom en priorité) pour ne pas doubler les comptes
+    const aDesDom = plannings.some((p) => p.type === 'Dom');
+    planningsFiltres = plannings.filter((p) => p.type === (aDesDom ? 'Dom' : 'Int'));
+  }
+
+  const borneMin = from ? parseSemaineStr(from).code : -Infinity;
+  const borneMax = to ? parseSemaineStr(to).code : Infinity;
+  const compteurParSemaine = {};
+
+  for (const planning of planningsFiltres) {
+    const nbSemaine = compterInterventionsGrille(planning.grille);
+    const annee = planning.annee || 2026;
+    const debut = planning.semaineDebut;
+    const fin = planning.semaineFin || debut;
+
+    for (let s = debut; s <= fin; s++) {
+      const codeSemaine = annee * 100 + s;
+      if (codeSemaine >= borneMin && codeSemaine <= borneMax) {
+        const label = `${annee}-S${String(s).padStart(2, '0')}`;
+        compteurParSemaine[label] = (compteurParSemaine[label] || 0) + nbSemaine;
+      }
+    }
+  }
+
+  const donnees = Object.keys(compteurParSemaine)
+    .sort()
+    .map((semaine) => ({ semaine, interventions: compteurParSemaine[semaine] }));
+
+  const total = donnees.reduce((acc, d) => acc + d.interventions, 0);
+  if (donnees.length === 0 || total === 0) {
+    throw new Error('Aucune intervention trouvée sur la plage choisie : aucun graphique produit.');
+  }
+
+  return donnees;
+}
