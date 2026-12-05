@@ -1,17 +1,15 @@
+// ============================================================================
+// ÉTAPE 1 : Outils de manipulation des grilles et formatage du texte .pla
+// ============================================================================
+
 const fs = require('fs');
 const path = require('path');
 
-/**
- * Crée une grille neuve de 48 créneaux x 7 jours remplie de 'vide'.
- */
 function creerGrilleVide() {
   return Array.from({ length: 48 }, () => Array(7).fill('vide'));
 }
 
-/**
- * Extrait les deux informations d'une case non vide.
- * Exemple : "Infirmière(C.Gross)" -> { avant: "Infirmière", dedans: "C.Gross" }
- */
+// Extrait les infos avant et dans les parenthèses : "Infirmière(C.Gross)" -> { avant, dedans }
 function analyserCase(texteCase) {
   const match = /^(.+?)\s*\((.+?)\)$/.exec(texteCase.trim());
   if (!match) {
@@ -23,9 +21,7 @@ function analyserCase(texteCase) {
   };
 }
 
-/**
- * Formate un objet planning en texte au format .pla officiel.
- */
+// Reconstruit le contenu complet d'un fichier .pla (en-tête + jours + 48 créneaux)
 function formaterContenuPla(titulaire, info, grille) {
   const lignes = [];
   lignes.push(`### ${titulaire} -- ${info}`);
