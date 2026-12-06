@@ -36,7 +36,6 @@ function parseSemaineStr(semaineStr) {
   return { annee, numSemaine, code: annee * 100 + numSemaine };
 }
 
-
 // ============================================================================
 // ÉTAPE 2 : Filtrage (personne ou association) et agrégation par semaine
 // ============================================================================
@@ -105,24 +104,14 @@ function calculerStatsHebdo(plannings, { type, nom, from, to }) {
 }
 
 // ============================================================================
-// ÉTAPE 3 : Affichage console et génération du graphique Vega-Lite
+// ÉTAPE 3 : Construction de la spec Vega-Lite et export du graphique
 // ============================================================================
 
-async function genererGraphiqueEF6(plannings, options) {
-  const { type, nom, format = 'svg', out } = options;
-
-  const formatsValides = ['svg', 'png', 'json'];
-  if (!formatsValides.includes(format.toLowerCase())) {
-    throw new Error(`Format "${format}" non pris en charge. Formats acceptés : svg, png, json.`);
-  }
-
-  const donneesGraphique = calculerStatsHebdo(plannings, options);
-
-  console.log("\n=== Nombre d'interventions par semaine ===");
-  console.table(donneesGraphique);
-
+// Construit la spécification Vega-Lite pure (testable unitairement sans écriture disque)
+function construireSpecVegaLite(donneesGraphique, { type, nom }) {
   const sujetTitre = type ? `${nom} (${type})` : "Ensemble de l'association Adom";
-  const specVegaLite = {
+
+  return {
     $schema: 'https://vega.github.io/schema/vega-lite/v5.json',
     title: {
       text: `Interventions hebdomadaires - ${sujetTitre}`,
@@ -137,6 +126,22 @@ async function genererGraphiqueEF6(plannings, options) {
       y: { field: 'interventions', type: 'quantitative', title: "Nombre d'interventions" }
     }
   };
+}
+
+async function genererGraphiqueEF6(plannings, options, logger = console) {
+  const { format = 'svg', out } = options;
+
+  const formatsValides = ['svg', 'png', 'json'];
+  if (!formatsValides.includes(format.toLowerCase())) {
+    throw new Error(`Format "${format}" non pris en charge. Formats acceptés : svg, png, json.`);
+  }
+
+  const donneesGraphique = calculerStatsHebdo(plannings, options);
+
+  logger.info("\n=== Nombre d'interventions par semaine ===");
+  console.table(donneesGraphique);
+
+  const specVegaLite = construireSpecVegaLite(donneesGraphique, options);
 
   try {
     const dossierParent = path.dirname(out);
@@ -160,7 +165,7 @@ async function genererGraphiqueEF6(plannings, options) {
       }
     }
 
-    console.log(`Graphique généré avec succès : ${out}`);
+    logger.info(`Graphique généré avec succès : ${out}`);
   } catch (err) {
     throw new Error(`Impossible de créer le fichier à la destination indiquée (${out}) : ${err.message}`);
   }
@@ -170,5 +175,6 @@ module.exports = {
   compterInterventionsGrille,
   parseSemaineStr,
   calculerStatsHebdo,
+  construireSpecVegaLite,
   genererGraphiqueEF6
 };
