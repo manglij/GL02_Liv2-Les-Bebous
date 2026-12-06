@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "jasmine"
   },
   "keywords": [],
   "author": "",
@@ -15,5 +15,8 @@
     "luxon": "^3.7.2",
     "vega": "^6.4.0",
     "vega-lite": "^6.5.0"
+  },
+  "devDependencies": {
+    "jasmine": "^7.0.0"
   }
 }

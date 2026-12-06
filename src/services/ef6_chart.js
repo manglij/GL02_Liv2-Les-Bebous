@@ -4,8 +4,6 @@
 
 const fs = require('fs');
 const path = require('path');
-const vega = require('vega');
-const vegaLite = require('vega-lite');
 
 // Compte les interventions distinctes (les créneaux consécutifs identiques comptent pour 1)
 function compterInterventionsGrille(grille) {
@@ -153,8 +151,10 @@ async function genererGraphiqueEF6(plannings, options, logger = console) {
     if (fmt === 'json') {
       fs.writeFileSync(out, JSON.stringify(specVegaLite, null, 2), 'utf-8');
     } else {
-      const specVega = vegaLite.compile(specVegaLite).spec;
-      const view = new vega.View(vega.parse(specVega), { renderer: 'none' });
+        const vega = await import('vega');
+        const vegaLite = await import('vega-lite');
+        const specVega = vegaLite.compile(specVegaLite).spec;
+        const view = new vega.View(vega.parse(specVega), { renderer: 'none' });
 
       if (fmt === 'svg') {
         const svg = await view.toSVG();
