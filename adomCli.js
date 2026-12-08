@@ -243,37 +243,6 @@ function sauvegarderImport(parsed, type, semaine) {
   fs.writeFileSync(ETAT_IMPORT, JSON.stringify(etat), 'utf8');
 }
 
-function exporterPla(fichier) {
-  if (!fichier) {
-    console.log('Usage : node adomCli.js export-pla <fichier.pla>');
-    return 2;
-  }
-  try {
-    const etat = JSON.parse(fs.readFileSync(ETAT_IMPORT, 'utf8'));
-    if (etat.version !== 1 || !etat.title || !etat.detail ||
-        !['intervenant', 'domicile'].includes(etat.type) ||
-        !Number.isInteger(etat.semaine) || !Array.isArray(etat.planImport) ||
-        etat.planImport.length !== 48 ||
-        etat.planImport.some((ligne) => !Array.isArray(ligne) || ligne.length !== 7 ||
-          ligne.some((casePlan) => typeof casePlan !== 'string' || !casePlan))) {
-      throw new Error('le planning mémorisé est invalide');
-    }
-    if (path.extname(fichier).toLowerCase() !== '.pla') {
-      throw new Error('le fichier de destination doit avoir l’extension .pla');
-    }
-    const tag = etat.type === 'intervenant' ? 'Int' : 'Dom';
-    const contenu = [`### ${etat.title} -- ${etat.detail}`, JOURS.join(';')]
-      .concat(etat.planImport.map((ligne) => `${ligne.join(';')};`))
-      .join('\r\n') + '\r\n';
-    fs.writeFileSync(fichier, contenu, { encoding: 'utf8', flag: 'wx' });
-    console.log(`Planning exporté : ${fichier} (semaine ${etat.semaine}, ${tag})`);
-    return 0;
-  } catch (e) {
-    console.log(`Export .pla impossible : ${e.message}`);
-    return 2;
-  }
-}
-
 const [cmd, ...args] = process.argv.slice(2);
 const pos = [];
 const opts = {};
