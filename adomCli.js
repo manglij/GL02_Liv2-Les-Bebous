@@ -1,5 +1,8 @@
 const fs = require('fs');
 const path = require('path');
+const { program } = require('@caporal/core');
+const { creerGrilleVide, genererPlanningsEF5 } = require('./src/services/ef5_generate');
+const { genererGraphiqueEF6 } = require('./src/services/ef6_chart');
 const VpfParser = require('./VpfParser');
 
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
@@ -36,7 +39,7 @@ function lire(chemin) {
         : { dom: k[1], adresse: k[2], interv: titre[1], metier: titre[2], jour, slot });
     });
   });
-  return { type: m[3], debut, fin, proprio: titre[1], missions };
+  return { type: m[3], debut, fin, proprio: titre[1], adresse: titre[2], missions };
 }
 
 function fichiers(chemin) {
@@ -187,6 +190,94 @@ function graphique(dossier, o) {
   return 0;
 }
 
+// ============================================================================
+// ADAPTATEUR POUR LES SERVICES EF5 / EF6
+// ============================================================================
+function convertirVersGrilles(planningsParses) {
+  return planningsParses.map((p) => {
+    const grille = creerGrilleVide();
+    for (const m of p.missions) {
+      grille[m.slot][m.jour] = p.type === 'Dom'
+        ? `${m.metier}(${m.interv})`
+        : `${m.dom}(${m.adresse})`;
+    }
+    return {
+      type: p.type,
+      titulaire: p.proprio,
+      info: p.adresse || '',
+      annee: 2026,
+      semaineDebut: p.debut,
+      semaineFin: p.fin,
+      grille
+    };
+  });
+}
+
+
+// POINT D'ENTRÉE CLI 
+
+const [cmd, ...args] = process.argv.slice(2);
+
+if (cmd === 'conflicts' || cmd === 'search' || cmd === 'chart-daily') {
+  const pos = [];
+  const opts = {};
+  for (let i = 0; i < args.length; i++) {
+    if (args[i].startsWith('--')) opts[args[i].slice(2)] = args[++i];
+    else pos.push(args[i]);
+  }
+  if (cmd === 'conflicts') process.exitCode = conflits(pos);
+  else if (cmd === 'search') process.exitCode = recherche(pos[0], opts.date, opts.heure);
+  else if (cmd === 'chart-daily') process.exitCode = graphique(pos[0], opts);
+} else {
+  program
+    .version('1.0.0')
+    .description('CLI Adom - Commandes de génération et visualisation (EF5 / EF6)')
+
+    .command('generate', 'Génère automatiquement les plannings complémentaires (Dom <-> Int)')
+    .argument('<entrees...>', 'Fichiers .pla ou dossiers sources')
+    .option('--type <type>', 'Type de planning à générer (intervenant ou domicile)', { required: true })
+    .option('--out <dossier>', 'Dossier de destination des fichiers générés', { required: true })
+    .action(async ({ args, options, logger }) => {
+      try {
+        const planningsParses = charger(args.entrees);
+        if (!planningsParses.length) {
+          logger.error('Aucun fichier .pla valide trouvé.');
+          process.exitCode = 2;
+          return;
+        }
+        const planningsGrilles = convertirVersGrilles(planningsParses);
+        await genererPlanningsEF5(planningsGrilles, options);
+      } catch (err) {
+        logger.error(`Erreur lors de la génération : ${err.message}`);
+        process.exitCode = 1;
+      }
+    })
+
+    .command('chart', "Génère un graphique d'évolution hebdomadaire des interventions")
+    .argument('<entrees...>', 'Fichiers .pla ou dossiers sources')
+    .option('--type <type>', 'Filtrer par type (intervenant ou domicile)')
+    .option('--nom <nom>', 'Nom de la personne (obligatoire si --type est fourni)')
+    .option('--from <semaine>', 'Semaine de début (ex: 2026-S20)')
+    .option('--to <semaine>', 'Semaine de fin (ex: 2026-S25)')
+    .option('--format <format>', 'Format de sortie (svg, png ou json)', { default: 'svg' })
+    .option('--out <fichier>', 'Chemin du fichier graphique en sortie', { required: true })
+    .action(async ({ args, options, logger }) => {
+      try {
+        const planningsParses = charger(args.entrees);
+        if (!planningsParses.length) {
+          logger.error('Aucun fichier .pla valide trouvé.');
+          process.exitCode = 2;
+          return;
+        }
+        const planningsGrilles = convertirVersGrilles(planningsParses);
+        await genererGraphiqueEF6(planningsGrilles, options, logger);
+      } catch (err) {
+        logger.error(`Erreur lors de la génération du graphique : ${err.message}`);
+        process.exitCode = 1;
+      }
+    });
+
+  program.run();
 function importerPla(fichier, options) {
   if (!fichier || !options.week) {
     console.log('Usage : node adomCli.js import-pla <fichier.pla> --week <numero>');
