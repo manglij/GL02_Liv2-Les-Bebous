@@ -212,9 +212,9 @@ function convertirVersGrilles(planningsParses) {
   });
 }
 
-// ============================================================================
-// POINT D'ENTRÉE CLI (Commandes existantes préservées + Caporal pour EF5/EF6)
-// ============================================================================
+
+// POINT D'ENTRÉE CLI 
+
 const [cmd, ...args] = process.argv.slice(2);
 
 if (cmd === 'conflicts' || cmd === 'search' || cmd === 'chart-daily') {
