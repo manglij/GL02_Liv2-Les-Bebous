@@ -3,6 +3,7 @@ const path = require('path');
 const VpfParser = require('./VpfParser');
 
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const ETAT_IMPORT = path.join(__dirname, '.adomCli-import.json');
 const CASE = /^(.+?)\s*\((.+)\)$/;
 const norm = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ').trim();
 const heure = (s) => `${String(Math.floor(s / 2)).padStart(2, '0')}:${s % 2 ? '30' : '00'}`;
@@ -192,8 +193,14 @@ function importerPla(fichier, options) {
     return 2;
   }
   try {
-    const resultat = VpfParser.importPla(fichier, { week: options.week });
-    console.log(resultat.message);
+    const planning = lire(fichier);
+    const semaine = Number(String(options.week).replace(/^S/i, ''));
+    if (!Number.isInteger(semaine) || semaine < planning.debut || semaine > planning.fin) {
+      throw new Error('la semaine demandée ne correspond pas au fichier .pla');
+    }
+    const parsed = VpfParser.parsePla(fs.readFileSync(fichier, 'utf8'));
+    sauvegarderImport(parsed, planning.type === 'Int' ? 'intervenant' : 'domicile', semaine);
+    console.log(`Planning chargé en mémoire persistante : ${parsed.title}, semaine ${semaine}`);
     return 0;
   } catch (e) {
     console.log(`Import .pla impossible : ${e.message}`);
@@ -213,10 +220,56 @@ function importerIcal(fichier, options) {
       week: options.week,
       out: options.out,
     });
+    const parsed = VpfParser.parsePla(fs.readFileSync(resultat.path, 'utf8'));
+    sauvegarderImport(parsed, options.type.toLowerCase(), Number(String(options.week).replace(/^S/i, '')));
     console.log(resultat.message);
+    console.log('Le dernier planning importé est conservé pour export.');
     return 0;
   } catch (e) {
     console.log(`Import iCalendar impossible : ${e.message}`);
+    return 2;
+  }
+}
+
+function sauvegarderImport(parsed, type, semaine) {
+  const etat = {
+    version: 1,
+    type,
+    semaine,
+    title: parsed.title,
+    detail: parsed.detail,
+    planImport: parsed.planImport,
+  };
+  fs.writeFileSync(ETAT_IMPORT, JSON.stringify(etat), 'utf8');
+}
+
+function exporterPla(fichier) {
+  if (!fichier) {
+    console.log('Usage : node adomCli.js export-pla <fichier.pla>');
+    return 2;
+  }
+  try {
+    const etat = JSON.parse(fs.readFileSync(ETAT_IMPORT, 'utf8'));
+    if (etat.version !== 1 || !etat.title || !etat.detail ||
+        !['intervenant', 'domicile'].includes(etat.type) ||
+        !Number.isInteger(etat.semaine) || !Array.isArray(etat.planImport) ||
+        etat.planImport.length !== 48 ||
+        etat.planImport.some((ligne) => !Array.isArray(ligne) || ligne.length !== 7 ||
+          ligne.some((casePlan) => typeof casePlan !== 'string' || !casePlan))) {
+      throw new Error('le planning mémorisé est invalide');
+    }
+    if (path.extname(fichier).toLowerCase() !== '.pla') {
+      throw new Error('le fichier de destination doit avoir l’extension .pla');
+    }
+    const tag = etat.type === 'intervenant' ? 'Int' : 'Dom';
+    const contenu = [`### ${etat.title} -- ${etat.detail}`, JOURS.join(';')]
+      .concat(etat.planImport.map((ligne) => `${ligne.join(';')};`))
+      .join('\r\n') + '\r\n';
+    fs.writeFileSync(fichier, contenu, { encoding: 'utf8', flag: 'wx' });
+    console.log(`Planning exporté : ${fichier} (semaine ${etat.semaine}, ${tag})`);
+    return 0;
+  } catch (e) {
+    console.log(`Export .pla impossible : ${e.message}`);
     return 2;
   }
 }
@@ -233,7 +286,8 @@ else if (cmd === 'search') process.exitCode = recherche(pos[0], opts.date, opts.
 else if (cmd === 'chart-daily') process.exitCode = graphique(pos[0], opts);
 else if (cmd === 'import-pla') process.exitCode = importerPla(pos[0], opts);
 else if (cmd === 'import-ical') process.exitCode = importerIcal(pos[0], opts);
+else if (cmd === 'export-pla') process.exitCode = exporterPla(pos[0]);
 else {
-  console.log('Commandes : conflicts, search, chart-daily, import-pla, import-ical');
+  console.log('Commandes : conflicts, search, chart-daily, import-pla, import-ical, export-pla');
   process.exitCode = 2;
 }
