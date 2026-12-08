@@ -6,6 +6,7 @@ const { genererGraphiqueEF6 } = require('./src/services/ef6_chart');
 const VpfParser = require('./VpfParser');
 
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const ETAT_IMPORT = path.join(__dirname, '.adomCli-import.json');
 const CASE = /^(.+?)\s*\((.+)\)$/;
 const norm = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ').trim();
 const heure = (s) => `${String(Math.floor(s / 2)).padStart(2, '0')}:${s % 2 ? '30' : '00'}`;
@@ -283,8 +284,14 @@ function importerPla(fichier, options) {
     return 2;
   }
   try {
-    const resultat = VpfParser.importPla(fichier, { week: options.week });
-    console.log(resultat.message);
+    const planning = lire(fichier);
+    const semaine = Number(String(options.week).replace(/^S/i, ''));
+    if (!Number.isInteger(semaine) || semaine < planning.debut || semaine > planning.fin) {
+      throw new Error('la semaine demandée ne correspond pas au fichier .pla');
+    }
+    const parsed = VpfParser.parsePla(fs.readFileSync(fichier, 'utf8'));
+    sauvegarderImport(parsed, planning.type === 'Int' ? 'intervenant' : 'domicile', semaine);
+    console.log(`Planning chargé en mémoire persistante : ${parsed.title}, semaine ${semaine}`);
     return 0;
   } catch (e) {
     console.log(`Import .pla impossible : ${e.message}`);
@@ -304,12 +311,27 @@ function importerIcal(fichier, options) {
       week: options.week,
       out: options.out,
     });
+    const parsed = VpfParser.parsePla(fs.readFileSync(resultat.path, 'utf8'));
+    sauvegarderImport(parsed, options.type.toLowerCase(), Number(String(options.week).replace(/^S/i, '')));
     console.log(resultat.message);
+    console.log('Le dernier planning importé est conservé pour export.');
     return 0;
   } catch (e) {
     console.log(`Import iCalendar impossible : ${e.message}`);
     return 2;
   }
+}
+
+function sauvegarderImport(parsed, type, semaine) {
+  const etat = {
+    version: 1,
+    type,
+    semaine,
+    title: parsed.title,
+    detail: parsed.detail,
+    planImport: parsed.planImport,
+  };
+  fs.writeFileSync(ETAT_IMPORT, JSON.stringify(etat), 'utf8');
 }
 
 const [cmd, ...args] = process.argv.slice(2);
@@ -324,7 +346,8 @@ else if (cmd === 'search') process.exitCode = recherche(pos[0], opts.date, opts.
 else if (cmd === 'chart-daily') process.exitCode = graphique(pos[0], opts);
 else if (cmd === 'import-pla') process.exitCode = importerPla(pos[0], opts);
 else if (cmd === 'import-ical') process.exitCode = importerIcal(pos[0], opts);
+else if (cmd === 'export-pla') process.exitCode = exporterPla(pos[0]);
 else {
-  console.log('Commandes : conflicts, search, chart-daily, import-pla, import-ical');
+  console.log('Commandes : conflicts, search, chart-daily, import-pla, import-ical, export-pla');
   process.exitCode = 2;
 }
