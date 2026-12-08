@@ -1,6 +1,6 @@
-// ============================================================================
+
 // ÉTAPE 1 : Imports, comptage des interventions et parsing des semaines
-// ============================================================================
+
 
 const fs = require('fs');
 const path = require('path');
@@ -34,9 +34,7 @@ function parseSemaineStr(semaineStr) {
   return { annee, numSemaine, code: annee * 100 + numSemaine };
 }
 
-// ============================================================================
 // ÉTAPE 2 : Filtrage (personne ou association) et agrégation par semaine
-// ============================================================================
 
 function calculerStatsHebdo(plannings, { type, nom, from, to }) {
   if (type && !nom) {
@@ -101,9 +99,8 @@ function calculerStatsHebdo(plannings, { type, nom, from, to }) {
   return donnees;
 }
 
-// ============================================================================
+
 // ÉTAPE 3 : Construction de la spec Vega-Lite et export du graphique
-// ============================================================================
 
 // Construit la spécification Vega-Lite pure (testable unitairement sans écriture disque)
 function construireSpecVegaLite(donneesGraphique, { type, nom }) {
