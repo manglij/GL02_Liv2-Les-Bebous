@@ -1,6 +1,5 @@
-// ============================================================================
+
 // ÉTAPE 1 : Outils de manipulation des grilles et formatage du texte .pla
-// ============================================================================
 
 const fs = require('fs');
 const path = require('path');
@@ -34,9 +33,7 @@ function formaterContenuPla(titulaire, info, grille) {
   return lignes.join('\n') + '\n';
 }
 
-// ============================================================================
 // ÉTAPE 2 : Inversion des grilles Dom/Int et vérification des conflits horaires
-// ============================================================================
 
 function inverserPlannings(planningsSource) {
   const resultatParTitulaire = {};
@@ -91,9 +88,9 @@ function inverserPlannings(planningsSource) {
 }
 
 
-// ============================================================================
+
 // ÉTAPE 3 : Fusion des semaines consécutives identiques et écriture des fichiers
-// ============================================================================
+
 
 function grillesIdentiques(g1, g2) {
   return JSON.stringify(g1) === JSON.stringify(g2);
