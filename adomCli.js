@@ -3,6 +3,7 @@ const path = require('path');
 const { program } = require('@caporal/core');
 const { creerGrilleVide, genererPlanningsEF5 } = require('./src/services/ef5_generate');
 const { genererGraphiqueEF6 } = require('./src/services/ef6_chart');
+const VpfParser = require('./VpfParser');
 
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const CASE = /^(.+?)\s*\((.+)\)$/;
@@ -276,4 +277,54 @@ if (cmd === 'conflicts' || cmd === 'search' || cmd === 'chart-daily') {
     });
 
   program.run();
+function importerPla(fichier, options) {
+  if (!fichier || !options.week) {
+    console.log('Usage : node adomCli.js import-pla <fichier.pla> --week <numero>');
+    return 2;
+  }
+  try {
+    const resultat = VpfParser.importPla(fichier, { week: options.week });
+    console.log(resultat.message);
+    return 0;
+  } catch (e) {
+    console.log(`Import .pla impossible : ${e.message}`);
+    return 2;
+  }
+}
+
+function importerIcal(fichier, options) {
+  if (!fichier || !options.type || !options.nom || !options.week || !options.out) {
+    console.log('Usage : node adomCli.js import-ical <fichier.ics> --type <intervenant|domicile> --nom <titulaire> --week <numero> --out <dossier>');
+    return 2;
+  }
+  try {
+    const resultat = VpfParser.importIcal(fichier, {
+      type: options.type,
+      name: options.nom,
+      week: options.week,
+      out: options.out,
+    });
+    console.log(resultat.message);
+    return 0;
+  } catch (e) {
+    console.log(`Import iCalendar impossible : ${e.message}`);
+    return 2;
+  }
+}
+
+const [cmd, ...args] = process.argv.slice(2);
+const pos = [];
+const opts = {};
+for (let i = 0; i < args.length; i++) {
+  if (args[i].startsWith('--')) opts[args[i].slice(2)] = args[++i];
+  else pos.push(args[i]);
+}
+if (cmd === 'conflicts') process.exitCode = conflits(pos);
+else if (cmd === 'search') process.exitCode = recherche(pos[0], opts.date, opts.heure);
+else if (cmd === 'chart-daily') process.exitCode = graphique(pos[0], opts);
+else if (cmd === 'import-pla') process.exitCode = importerPla(pos[0], opts);
+else if (cmd === 'import-ical') process.exitCode = importerIcal(pos[0], opts);
+else {
+  console.log('Commandes : conflicts, search, chart-daily, import-pla, import-ical');
+  process.exitCode = 2;
 }
