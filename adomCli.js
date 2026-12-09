@@ -351,3 +351,4 @@ else {
   console.log('Commandes : conflicts, search, chart-daily, import-pla, import-ical, export-pla');
   process.exitCode = 2;
 }
+}
