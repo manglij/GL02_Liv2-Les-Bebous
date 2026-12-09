@@ -372,6 +372,7 @@ function exporterPla(fichier) {
   }
 }
 
+
 function echapperIcal(texte) {
   return String(texte).replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n')
     .replace(/;/g, '\\;').replace(/,/g, '\\,');
